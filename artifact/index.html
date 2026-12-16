@@ -4,91 +4,492 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meal Planner</title>
-<meta name="claude:search" content="A mobile meal planning and macro tracking app prototype. It has tabs for today's calories and macros, a weekly meal plan, a barcode scanner and daily targets. It looks like a phone app with a green header, rings for protein, carbs and fat, and a bottom tab bar. Similar to calorie counters and food diary apps.">
+<meta name="claude:search" content="A mobile meal planning and macro tracking app. Log food for the day against calorie, protein, carb and fat targets, plan meals across the week, keep a menu of saved meals, and photograph a product or nutrition label to identify it. Looks like a phone app with a soft pastel pink header, macro rings and a bottom tab bar. Similar to calorie counters and food diary apps.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
-  --bg:light-dark(#f6f4ee,#101412);--card:light-dark(#fff,#1a201d);--ink:light-dark(#18211c,#eef2ef);
-  --muted:light-dark(#66716a,#9ba69f);--line:light-dark(#e3e0d6,#2a322e);
-  --brand:#1f6b4a;--brand-ink:#fff;--p:#d0513a;--c:#e0a030;--f:#3f72c4}
+  --bg:light-dark(#fff5f8,#1c1317);--card:light-dark(#fff,#2a1c22);--ink:light-dark(#3b2430,#fbeaf1);
+  --muted:light-dark(#876a77,#c4a6b3);--line:light-dark(#f6dbe5,#43303a);--soft:light-dark(#fde7ef,#3a2430);
+  --hd:light-dark(#f9cddc,#5a2b40);--hd-ink:light-dark(#3b2430,#fff);
+  --brand:light-dark(#c2457a,#f28db5);--on-brand:light-dark(#fff,#2a1020);--p:#f0877b;--c:#efbf4f;--f:#9b8cf2;--bad:#d9433a}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,-apple-system,system-ui,sans-serif;overflow-x:clip}
-header{background:var(--brand);color:var(--brand-ink);padding:calc(env(safe-area-inset-top) + 20px) 20px 56px}
-header p{margin:0;opacity:.85;font-size:15px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,-apple-system,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--hd);color:var(--hd-ink);background-image:radial-gradient(circle at 88% 10%,light-dark(#fde6ee,#6b3550) 0 70px,transparent 71px),radial-gradient(circle at 70% 95%,light-dark(#e9dcfb,#42305e) 0 46px,transparent 47px);padding:calc(env(safe-area-inset-top) + 18px) 20px 56px}
+header .sub{display:flex;align-items:center;gap:8px;font-size:15px;opacity:.85;min-height:28px}
+header button{background:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.14));color:inherit;border:0;border-radius:99px;width:32px;height:32px;font-size:18px}
 h1{margin:2px 0 0;font-size:clamp(32px,8vw,44px);line-height:1.05;font-weight:800}
-main{max-width:560px;margin:-36px auto 0;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:12px}
-h2{margin:0 0 6px;font-size:18px}
-.muted{color:var(--muted);font-size:15px;margin:0}
-.soon{display:inline-block;font-size:13px;color:var(--brand);background:light-dark(#e3f0e9,#183327);border-radius:99px;padding:2px 10px;margin-top:10px}
-.kcal{display:flex;align-items:baseline;gap:8px;margin-bottom:14px}
+main{max-width:560px;margin:-36px auto 0;padding:0 16px calc(100px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px 18px;box-shadow:0 2px 10px light-dark(rgba(194,69,122,.06),transparent);margin-bottom:12px}
+h2{margin:0 0 6px;font-size:18px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h3{margin:0;font-size:16px}
+.muted{color:var(--muted);font-size:14px;margin:0}
+.kcal{display:flex;align-items:baseline;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .kcal b{font-size:40px;line-height:1}
+.kcal .left{margin-left:auto;font-size:14px;color:var(--muted)}
 .rings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:center}
-.ring{--v:0;--col:var(--p);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--col) calc(var(--v)*1%),var(--line) 0);display:grid;place-items:center;max-width:110px;margin:0 auto}
-.ring span{background:var(--card);border-radius:50%;width:78%;aspect-ratio:1;display:grid;place-items:center;font-weight:600;font-size:15px}
+.ring{--v:0;--col:var(--p);aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--col) calc(var(--v)*1%),var(--line) 0);display:grid;place-items:center;max-width:104px;margin:0 auto}
+.ring.over{background:conic-gradient(var(--bad) 100%,var(--line) 0)}
+.ring span{background:var(--card);border-radius:50%;width:78%;aspect-ratio:1;display:grid;place-items:center;font-weight:600;font-size:14px;line-height:1.2}
 .rings small{display:block;color:var(--muted);font-size:13px;margin-top:6px}
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px}
-.days div{border:1px dashed var(--line);border-radius:12px;padding:10px 0;text-align:center;font-size:13px;color:var(--muted)}
-.scanbox{aspect-ratio:4/3;border:2px dashed var(--line);border-radius:16px;display:grid;place-items:center;margin-top:12px;color:var(--muted)}
-.row{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
-.row:first-of-type{border-top:0}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav a{flex:1;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);text-decoration:none;font-size:13px}
+.item{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item .grow{flex:1}
+.item .name{font-weight:600;overflow-wrap:anywhere}
+.macros{font-size:13px;color:var(--muted)}
+.macros i{font-style:normal;font-weight:600}
+.mp{color:var(--p)}.mc{color:var(--c)}.mf{color:var(--f)}
+button,.btn{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:0 14px}
+button.pri{background:var(--brand);border-color:var(--brand);color:var(--on-brand);border-radius:99px;font-weight:600}
+button.ghost{border:0;background:none;color:var(--brand);font-weight:600;padding:0 6px}
+button.x{border:0;background:none;color:var(--muted);min-width:44px;padding:0;font-size:20px}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,nav a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row > *{flex:1}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg);color:var(--ink)}
+textarea{min-height:88px;resize:vertical}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.check{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:15px;color:var(--ink)}
+.check input{width:22px;min-height:22px}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar b{display:block;height:100%;background:var(--brand);border-radius:99px}
+.bar b.over{background:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--soft);border-radius:99px;padding:4px 4px 4px 12px;font-size:14px}
+.chip button{min-height:28px;min-width:28px;border:0;background:none;color:var(--muted);padding:0}
+.slot{padding:8px 0;border-top:1px solid var(--line)}
+.slot:first-of-type{border-top:0}
+.slot .head{display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:12px;color:var(--muted);text-transform:none}
+.banner{background:var(--soft);border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:12px}
+.week{display:flex;flex-direction:column;gap:6px}
+.wrow{display:grid;grid-template-columns:44px minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:14px}
+.wrow .bar{margin:0}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:4px 0 12px}
+.tabs button{flex:none;border-radius:99px;min-height:38px}
+.tabs button.on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.photo{display:block;text-align:center;border:2px dashed var(--line);border-radius:16px;padding:28px 12px;color:var(--muted);cursor:pointer}
+.photo input{display:none}
+.photo b{display:block;color:var(--brand);font-size:17px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+.err{color:var(--bad);font-size:14px;margin-top:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{flex:1;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);text-decoration:none;font-size:12px}
 nav a svg{width:24px;height:24px}
 nav a.on{color:var(--brand)}
-nav a:focus-visible{outline:2px solid var(--brand);outline-offset:-4px}
-.note{font-size:13px;color:var(--muted);text-align:center;margin-top:16px}
+#sheet{position:fixed;inset:0;z-index:10;display:none;background:rgba(0,0,0,.4)}
+#sheet.open{display:flex;align-items:flex-end;justify-content:center}
+#sheet .panel{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+#sheet .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.note{font-size:13px;color:var(--muted);text-align:center;margin:16px 0 0}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
 </style>
 </head>
 <body>
-<header><p id="date">Today</p><h1 id="title">Today</h1></header>
-<main id="view"></main>
+<header><div class="sub" id="sub"></div><h1 id="title">Today</h1></header>
+<main id="view"><div class="card"><span class="spin"></span>Loading your data…</div></main>
 <nav aria-label="Main">
   <a href="#today" data-t="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>Today</a>
   <a href="#plan" data-t="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Plan</a>
   <a href="#scan" data-t="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Scan</a>
+  <a href="#menu" data-t="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3v8a3 3 0 0 0 3 3v7M8 3v8M11 3v8M18 21V3c-2 1-3 4-3 8h3"/></svg>Menu</a>
   <a href="#targets" data-t="targets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>Targets</a>
 </nav>
+<div id="sheet" role="dialog" aria-modal="true" aria-label="Add food"><div class="panel" id="panel"></div></div>
 <script>
 {
-const soon = s => `<span class="soon">Coming in ${s}</span>`;
-const ring = (label, col, v, txt) => `<div><div class="ring" style="--col:${col};--v:${v}"><span>${txt}</span></div><small>${label}</small></div>`;
-const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-const views = {
-  today: { t: 'Today', html: () => `
-    <section class="card">
-      <div class="kcal"><b>0</b><span class="muted">of 1,800 kcal</span></div>
-      <div class="rings">
-        ${ring('Protein','var(--p)',0,'0 / 130g')}
-        ${ring('Carbs','var(--c)',0,'0 / 180g')}
-        ${ring('Fat','var(--f)',0,'0 / 60g')}
-      </div>
-    </section>
-    <section class="card"><h2>Food log</h2><p class="muted">Log breakfast, lunch, dinner and snacks, and watch the rings fill up.</p>${soon('step 2')}</section>
-    <p class="note">Prototype. Targets shown are sample values.</p>` },
-  plan: { t: 'This week', html: () => `
-    <section class="card"><h2>Weekly plan</h2><p class="muted">Pick meals for each day and see the week's macros before it starts.</p>
-      <div class="days">${days.map(d => `<div>${d}</div>`).join('')}</div>${soon('step 4')}</section>` },
-  scan: { t: 'Scan', html: () => `
-    <section class="card"><h2>Scan a barcode</h2><p class="muted">Take a photo of a product's barcode to look up its nutrition and log it.</p>
-      <div class="scanbox">Barcode photo goes here</div>${soon('step 3')}</section>` },
-  targets: { t: 'Targets', html: () => `
-    <section class="card"><h2>Daily targets</h2>
-      ${[['Calories','1,800 kcal'],['Protein','130 g'],['Carbs','180 g'],['Fat','60 g']].map(([k,v]) => `<div class="row"><span>${k}</span><b>${v}</b></div>`).join('')}
-      ${soon('step 2')}</section>` }
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(v); return isFinite(n) && n >= 0 ? n : 0; };
+const r0 = n => Math.round(n);
+const fmt = n => r0(n).toLocaleString();
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+const today = () => ymd(new Date());
+const weekStart = s => { const d = parse(s); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return ymd(d); };
+const dayName = (s, opt = { weekday: 'short' }) => parse(s).toLocaleDateString(undefined, opt);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const SLOTS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'Snacks']];
+const slotName = k => (SLOTS.find(s => s[0] === k) || [, 'Snacks'])[1];
+const guessSlot = () => { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 20 ? 'dinner' : 'snack'; };
+const DEFAULT_TARGETS = { kcal: 1800, p: 130, c: 180, f: 60 };
+const clean = o => ({ name: String(o.name || 'Food').slice(0, 120), serving: String(o.serving || '').slice(0, 60), kcal: num(o.kcal), p: num(o.p), c: num(o.c), f: num(o.f), barcode: String(o.barcode || '').replace(/\D/g, '').slice(0, 14) });
+const sum = (list) => list.reduce((t, e) => { const q = num(e.qty ?? 1); t.kcal += e.kcal * q; t.p += e.p * q; t.c += e.c * q; t.f += e.f * q; return t; }, { kcal: 0, p: 0, c: 0, f: 0 });
+const macroLine = m => `<span class="macros">${fmt(m.kcal)} kcal · <i class="mp">P ${r0(m.p)}g</i> · <i class="mc">C ${r0(m.c)}g</i> · <i class="mf">F ${r0(m.f)}g</i></span>`;
+
+/* ---------- storage: Claude db when available, else this device ---------- */
+const LS = {
+  get(p) { try { const v = localStorage.getItem('mp:' + p); return v ? JSON.parse(v) : null; } catch { return null; } },
+  set(p, v) { try { localStorage.setItem('mp:' + p, JSON.stringify(v)); } catch {} },
+  del(p) { try { localStorage.removeItem('mp:' + p); } catch {} },
+  list(c) { const out = [], pre = 'mp:' + c + '/'; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(pre) && !k.slice(pre.length).includes('/')) out.push({ ...JSON.parse(localStorage.getItem(k)), id: k.slice(pre.length) }); } } catch {} return out; }
 };
-const titleEl = document.getElementById('title'), view = document.getElementById('view');
-document.getElementById('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-function route() {
-  const k = views[location.hash.slice(1)] ? location.hash.slice(1) : 'today';
-  titleEl.textContent = views[k].t;
-  view.innerHTML = views[k].html();
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.t === k));
+let db = null, base = '', mode = 'loading';
+function goLocal() { db = null; mode = 'local'; }
+const S = {
+  async get(p) { if (db) { try { const s = await db.doc(base + p).get(); return s.exists ? { ...s.data() } : null; } catch (e) { console.warn(e); } } return LS.get(p); },
+  async set(p, v) { if (db) { try { await db.doc(base + p).set(v); return; } catch (e) { if (e && e.code === 'invalid_argument') { goLocal(); render(); } else { throw e; } } } LS.set(p, v); },
+  async del(p) { if (db) { try { await db.doc(base + p).delete(); return; } catch (e) { if (e && e.code === 'invalid_argument') { goLocal(); render(); } else { throw e; } } } LS.del(p); },
+  async list(c) { if (db) { try { const s = await db.collection(base + c).get(); return s.docs.map(d => ({ ...d.data(), id: d.id })); } catch (e) { console.warn(e); } } return LS.list(c); }
+};
+
+/* ---------- state ---------- */
+const st = { targets: { ...DEFAULT_TARGETS }, foods: [], meals: [], days: {}, plans: {}, date: today(), week: weekStart(today()) };
+async function getDay(d) { if (!st.days[d]) st.days[d] = (await S.get('profile/days/' + d)) || { entries: [] }; return st.days[d]; }
+async function saveDay(d) { await S.set('profile/days/' + d, { entries: st.days[d].entries }); }
+async function getPlan(w) { if (!st.plans[w]) st.plans[w] = (await S.get('profile/plan/' + w)) || { days: {} }; return st.plans[w]; }
+async function savePlan(w) { await S.set('profile/plan/' + w, { days: st.plans[w].days }); }
+
+async function init() {
+  try {
+    const use = window.claude && window.claude.use;
+    if (use) {
+      const timeout = new Promise(r => setTimeout(() => r([null, null]), 10000));
+      const [d, u] = await Promise.race([Promise.all([use('db'), use('user')]), timeout]);
+      const id = u && await u.id();
+      if (d && id) { db = d; base = 'data/users/' + id + '/'; mode = 'cloud'; }
+    }
+  } catch (e) { console.warn(e); }
+  if (mode !== 'cloud') mode = 'local';
+  const t = await S.get('profile');
+  if (t && t.targets) st.targets = { ...DEFAULT_TARGETS, ...t.targets };
+  st.foods = await S.list('profile/foods');
+  st.meals = await S.list('profile/meals');
+  await render();
 }
-addEventListener('hashchange', route);
-route();
+
+/* ---------- AI via Claude ---------- */
+async function ai(prompt, images) {
+  const use = window.claude && window.claude.use;
+  const s = use ? await use('sample') : null;
+  if (!s) throw new Error('Claude lookups are not available in this view.');
+  const opts = images && images.length ? { images } : undefined;
+  try { return await s.json(prompt, opts); }
+  catch (e) { throw new Error(e && e.code === 'rate_limited' ? 'Too many lookups right now. Try again in a minute.' : (e && e.message) || 'Lookup failed.'); }
+}
+const FOOD_JSON = `Reply with JSON only, in this shape: {"items":[{"name":string,"brand":string,"serving":string,"kcal":number,"p":number,"c":number,"f":number,"barcode":string}],"note":string}. kcal, p (protein g), c (carbs g) and f (fat g) are for ONE serving as described in "serving". Use Australian product data where relevant. barcode is the digits if a barcode is visible, else "". note is one short sentence on how confident the numbers are.`;
+async function shrink(file) {
+  const img = await createImageBitmap(file);
+  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas'); cv.width = r0(img.width * k); cv.height = r0(img.height * k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return new Promise(res => cv.toBlob(res, 'image/jpeg', 0.85));
+}
+
+/* ---------- views ---------- */
+const views = { today: viewToday, plan: viewPlan, scan: viewScan, menu: viewMenu, targets: viewTargets };
+const titles = { today: 'Today', plan: 'Meal plan', scan: 'Scan', menu: 'Menu', targets: 'Targets' };
+let current = 'today';
+async function render() {
+  if (mode === 'loading') return;
+  current = views[location.hash.slice(1)] ? location.hash.slice(1) : 'today';
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.t === current));
+  $('title').textContent = titles[current];
+  $('sub').innerHTML = '';
+  const html = await views[current]();
+  $('view').innerHTML = (mode === 'local' ? `<div class="banner">Saving on this device only. Open the app signed in to Claude to keep data across devices.</div>` : '') + html;
+}
+
+function ring(label, col, val, tgt) {
+  const v = tgt ? Math.min(100, val / tgt * 100) : 0;
+  return `<div><div class="ring${tgt && val > tgt * 1.05 ? ' over' : ''}" style="--col:${col};--v:${v}"><span>${r0(val)}<br><small style="margin:0">of ${r0(tgt)}g</small></span></div><small>${label}</small></div>`;
+}
+function summary(tot) {
+  const t = st.targets, left = t.kcal - tot.kcal;
+  return `<div class="kcal"><b>${fmt(tot.kcal)}</b><span class="muted">of ${fmt(t.kcal)} kcal</span><span class="left">${left >= 0 ? fmt(left) + ' left' : fmt(-left) + ' over'}</span></div>
+    <div class="bar"><b class="${left < 0 ? 'over' : ''}" style="width:${Math.min(100, tot.kcal / (t.kcal || 1) * 100)}%"></b></div>
+    <div class="rings" style="margin-top:14px">${ring('Protein', 'var(--p)', tot.p, t.p)}${ring('Carbs', 'var(--c)', tot.c, t.c)}${ring('Fat', 'var(--f)', tot.f, t.f)}</div>`;
+}
+
+async function viewToday() {
+  const d = st.date, day = await getDay(d), plan = await getPlan(weekStart(d));
+  const isToday = d === today();
+  $('title').textContent = isToday ? 'Today' : dayName(d, { weekday: 'long' });
+  $('sub').innerHTML = `<button data-act="day" data-n="-1" aria-label="Previous day">‹</button><span>${esc(dayName(d, { weekday: 'long', day: 'numeric', month: 'long' }))}</span><button data-act="day" data-n="1" aria-label="Next day">›</button>${isToday ? '' : '<button data-act="day" data-n="0" style="width:auto;padding:0 12px;font-size:14px">Today</button>'}`;
+  const planned = Object.values(plan.days[d] || {}).flat();
+  const tot = sum(day.entries);
+  return `<section class="card">${summary(tot)}</section>
+  ${planned.length ? `<section class="card"><h2>Planned for this day <button class="ghost" data-act="logplan" data-d="${d}">Log all</button></h2><p class="muted">${planned.length} planned item${planned.length > 1 ? 's' : ''} · ${fmt(sum(planned).kcal)} kcal</p></section>` : ''}
+  ${SLOTS.map(([k, n]) => {
+    const list = day.entries.filter(e => e.slot === k);
+    return `<section class="card"><h2>${n} <span class="tag">${list.length ? fmt(sum(list).kcal) + ' kcal' : ''}</span></h2>
+      ${list.map(e => `<div class="item"><div class="grow"><div class="name">${esc(e.name)}${num(e.qty) !== 1 ? ` <span class="tag">× ${esc(num(e.qty))}</span>` : ''}</div>${macroLine(sum([e]))}</div><button class="x" data-act="rmlog" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.name)}">×</button></div>`).join('') || ''}
+      <button class="ghost" data-act="add" data-target="log" data-slot="${k}" data-d="${d}">+ Add food</button></section>`;
+  }).join('')}`;
+}
+
+async function viewPlan() {
+  const w = st.week, plan = await getPlan(w);
+  $('sub').innerHTML = `<button data-act="week" data-n="-7" aria-label="Previous week">‹</button><span>Week of ${esc(dayName(w, { day: 'numeric', month: 'short' }))}</span><button data-act="week" data-n="7" aria-label="Next week">›</button>`;
+  const t = st.targets;
+  const days = [...Array(7)].map((_, i) => addDays(w, i));
+  const weekTot = sum(days.flatMap(d => Object.values(plan.days[d] || {}).flat()));
+  return `<section class="card"><h2>Week total</h2>${macroLine(weekTot)}<p class="muted" style="margin-top:4px">Daily average ${fmt(weekTot.kcal / 7)} kcal against a ${fmt(t.kcal)} kcal target.</p>
+    <div class="row" style="margin-top:10px"><button data-act="copyweek">Copy last week</button></div></section>
+  ${days.map(d => {
+    const pd = plan.days[d] || {}, tot = sum(Object.values(pd).flat());
+    return `<section class="card"><h2>${esc(dayName(d, { weekday: 'long', day: 'numeric', month: 'short' }))}${tot.kcal ? `<button class="ghost" data-act="logplan" data-d="${d}">Log day</button>` : ''}</h2>
+      ${tot.kcal ? `${macroLine(tot)}<div class="bar"><b class="${tot.kcal > t.kcal * 1.05 ? 'over' : ''}" style="width:${Math.min(100, tot.kcal / (t.kcal || 1) * 100)}%"></b></div>` : '<p class="muted">Nothing planned yet.</p>'}
+      ${SLOTS.map(([k, n]) => `<div class="slot"><div class="head"><h3>${n}</h3><button class="ghost" data-act="add" data-target="plan" data-slot="${k}" data-d="${d}" aria-label="Add to ${n}, ${esc(dayName(d, { weekday: 'long' }))}">+ Add</button></div>
+        ${(pd[k] || []).length ? `<div class="chips">${pd[k].map((m, i) => `<span class="chip">${esc(m.name)} · ${fmt(m.kcal * num(m.qty ?? 1))}<button data-act="rmplan" data-d="${d}" data-slot="${k}" data-i="${i}" aria-label="Remove ${esc(m.name)}">×</button></span>`).join('')}</div>` : ''}</div>`).join('')}
+    </section>`;
+  }).join('')}`;
+}
+
+async function viewScan() {
+  return `<section class="card"><h2>Identify a product</h2>
+    <p class="muted">Take a photo of the nutrition panel, the barcode or the front of the pack. Claude reads it and fills in the calories and macros for you to check.</p>
+    <div style="margin-top:12px">${photoInput('scanphoto')}</div><div id="scanout"></div></section>
+    <section class="card"><h2>Tips</h2><p class="muted">The nutrition panel gives the most accurate numbers. Products you save keep their barcode, so the next scan of the same barcode uses your saved values.</p></section>`;
+}
+const photoInput = id => `<label class="photo" for="${id}"><input type="file" accept="image/*" id="${id}" data-photo="1"><b>Take or choose a photo</b>Barcode, label or pack</label>`;
+
+async function viewMenu() {
+  return `<section class="card"><h2>Meals <span class="row" style="flex:none;gap:4px"><button class="ghost" data-act="suggest">Suggest</button><button class="ghost" data-act="newmeal">+ New</button></span></h2>
+    <div id="suggestout"></div>
+    ${st.meals.length ? st.meals.sort((a, b) => a.name.localeCompare(b.name)).map(m => `<div class="item"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}${m.notes ? `<div class="muted">${esc(m.notes)}</div>` : ''}</div><button class="x" data-act="editmeal" data-id="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">✎</button></div>`).join('') : '<p class="empty">No meals yet. Add your regular meals or ask for suggestions that fit your targets.</p>'}</section>
+  <section class="card"><h2>Saved foods</h2>
+    ${st.foods.length ? st.foods.sort((a, b) => a.name.localeCompare(b.name)).map(f => `<div class="item"><div class="grow"><div class="name">${esc(f.name)}${f.serving ? ` <span class="tag">${esc(f.serving)}</span>` : ''}</div>${macroLine(f)}</div><button class="x" data-act="rmfood" data-id="${esc(f.id)}" aria-label="Delete ${esc(f.name)}">×</button></div>`).join('') : '<p class="empty">Foods you save while logging or scanning appear here.</p>'}</section>`;
+}
+
+async function viewTargets() {
+  const t = st.targets;
+  const days = [...Array(7)].map((_, i) => addDays(today(), i - 6));
+  const tots = await Promise.all(days.map(async d => sum((await getDay(d)).entries)));
+  const logged = tots.filter(x => x.kcal > 0);
+  const avg = logged.length ? sum(logged.map(x => ({ ...x, qty: 1 / logged.length }))) : null;
+  return `<section class="card"><h2>Daily targets</h2>
+    <form id="tform"><div class="grid2">
+      <div><label for="t-kcal">Calories (kcal)</label><input id="t-kcal" name="kcal" inputmode="decimal" value="${r0(t.kcal)}"></div>
+      <div><label for="t-p">Protein (g)</label><input id="t-p" name="p" inputmode="decimal" value="${r0(t.p)}"></div>
+      <div><label for="t-c">Carbs (g)</label><input id="t-c" name="c" inputmode="decimal" value="${r0(t.c)}"></div>
+      <div><label for="t-f">Fat (g)</label><input id="t-f" name="f" inputmode="decimal" value="${r0(t.f)}"></div></div>
+      <p class="muted" id="tcheck" style="margin-top:8px"></p>
+      <div class="row" style="margin-top:12px"><button class="pri" type="submit">Save targets</button></div></form></section>
+  <section class="card"><h2>Last 7 days</h2>
+    <div class="week">${days.map((d, i) => `<div class="wrow"><span>${esc(dayName(d))}</span><div class="bar"><b class="${tots[i].kcal > t.kcal * 1.05 ? 'over' : ''}" style="width:${Math.min(100, tots[i].kcal / (t.kcal || 1) * 100)}%"></b></div><span style="text-align:right">${tots[i].kcal ? fmt(tots[i].kcal) : '–'}</span></div>`).join('')}</div>
+    ${avg ? `<p class="muted" style="margin-top:10px">Average on logged days</p>${macroLine(avg)}` : '<p class="muted" style="margin-top:10px">Log some food to see your weekly averages.</p>'}</section>
+  <p class="note">${mode === 'cloud' ? 'Your data is saved to your Claude account and stays private to you.' : 'Data is saved on this device.'}</p>`;
+}
+
+/* ---------- add-food sheet ---------- */
+let ctx = null; // {target:'log'|'plan'|'library', d, slot}
+let tab = 'saved';
+function openSheet(c, t = 'saved') { ctx = c; tab = t; $('sheet').classList.add('open'); drawSheet(); }
+function closeSheet() { $('sheet').classList.remove('open'); ctx = null; }
+function drawSheet(extra = '') {
+  const where = ctx.target === 'plan' ? `Plan · ${dayName(ctx.d, { weekday: 'long' })} ${slotName(ctx.slot)}` : ctx.target === 'log' ? `Log · ${slotName(ctx.slot)}` : 'Save a food';
+  const tabs = [['saved', 'My foods'], ['describe', 'Describe'], ['photo', 'Photo'], ['manual', 'Manual']];
+  $('panel').innerHTML = `<div class="top"><h2 style="margin:0">${esc(where)}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+    <div class="tabs">${tabs.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${n}</button>`).join('')}</div>
+    <div id="tabbody">${extra || tabBody()}</div>`;
+}
+function tabBody() {
+  if (tab === 'saved') {
+    const all = [...st.meals.map(m => ({ ...m, kind: 'meal' })), ...st.foods.map(f => ({ ...f, kind: 'food' }))];
+    return `<input id="q" placeholder="Search meals and foods" aria-label="Search meals and foods" autocomplete="off"><div id="qres">${savedList(all)}</div>`;
+  }
+  if (tab === 'describe') return `<label for="desc">What did you eat?</label><textarea id="desc" placeholder="e.g. 2 scrambled eggs on sourdough toast with butter, flat white with skim milk"></textarea>
+    <div class="row" style="margin-top:10px"><button class="pri" data-act="describe">Estimate macros</button></div><div id="aiout"></div>`;
+  if (tab === 'photo') return `${photoInput('sheetphoto')}<div id="aiout"></div>`;
+  return foodForm({});
+}
+function savedList(all, q = '') {
+  const list = all.filter(x => x.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
+  if (!list.length) return `<p class="empty">${all.length ? 'No matches.' : 'Nothing saved yet. Try Describe, Photo or Manual.'}</p>`;
+  return list.map(x => `<div class="item"><div class="grow"><div class="name">${esc(x.name)} <span class="tag">${x.kind === 'meal' ? 'meal' : esc(x.serving)}</span></div>${macroLine(x)}</div><button class="ghost" data-act="pick" data-kind="${x.kind}" data-id="${esc(x.id)}">Choose</button></div>`).join('');
+}
+function foodForm(f, note = '') {
+  const v = k => esc(f[k] ?? '');
+  return `${note ? `<div class="banner">${esc(note)}</div>` : ''}<form id="fform" data-id="${v('id')}" data-barcode="${v('barcode')}" data-kind="${v('kind')}">
+    <label for="f-name">Name</label><input id="f-name" name="name" value="${v('name')}" required>
+    <label for="f-serving">Serving</label><input id="f-serving" name="serving" value="${v('serving')}" placeholder="e.g. 1 cup, 150 g, 1 bar">
+    <div class="grid4"><div><label for="f-kcal">kcal</label><input id="f-kcal" name="kcal" inputmode="decimal" value="${f.kcal != null ? r0(f.kcal) : ''}"></div>
+      <div><label for="f-p">Protein</label><input id="f-p" name="p" inputmode="decimal" value="${f.p != null ? r0(f.p * 10) / 10 : ''}"></div>
+      <div><label for="f-c">Carbs</label><input id="f-c" name="c" inputmode="decimal" value="${f.c != null ? r0(f.c * 10) / 10 : ''}"></div>
+      <div><label for="f-f">Fat</label><input id="f-f" name="f" inputmode="decimal" value="${f.f != null ? r0(f.f * 10) / 10 : ''}"></div></div>
+    ${ctx.target !== 'library' ? `<div class="grid2"><div><label for="f-qty">Servings</label><input id="f-qty" name="qty" inputmode="decimal" value="1"></div>
+      <div><label for="f-slot">Meal</label><select id="f-slot" name="slot">${SLOTS.map(([k, n]) => `<option value="${k}"${k === ctx.slot ? ' selected' : ''}>${n}</option>`).join('')}</select></div></div>` : ''}
+    ${f.kind === 'meal' || f.kind === 'food' ? '' : `<label class="check"><input type="checkbox" name="save" ${ctx.target === 'library' ? 'checked disabled' : 'checked'}> Save to my foods for next time</label>`}
+    <div class="row" style="margin-top:14px"><button class="pri" type="submit">${ctx.target === 'plan' ? 'Add to plan' : ctx.target === 'log' ? 'Add to log' : 'Save food'}</button></div></form>`;
+}
+function aiResults(res, imgNote) {
+  const items = (res && Array.isArray(res.items) ? res.items : []).map(i => ({ ...clean(i), brand: String(i.brand || '').slice(0, 60) }));
+  if (!items.length) return `<p class="err">Couldn't identify anything. Try a clearer photo of the nutrition panel, or use Manual.</p>`;
+  lastItems = items.map(i => { const saved = i.barcode && st.foods.find(f => f.barcode === i.barcode); return saved ? { ...saved, kind: 'food', matched: true } : { ...i, name: i.brand && !i.name.toLowerCase().includes(i.brand.toLowerCase()) ? `${i.brand} ${i.name}` : i.name }; });
+  return `${res.note ? `<p class="muted" style="margin:10px 0 4px">${esc(res.note)}</p>` : ''}${lastItems.map((x, i) => `<div class="item"><div class="grow"><div class="name">${esc(x.name)} <span class="tag">${x.matched ? 'your saved food' : esc(x.serving)}</span></div>${macroLine(x)}</div><button class="ghost" data-act="useai" data-i="${i}">Check & add</button></div>`).join('')}
+    ${lastItems.length > 1 && ctx && ctx.target !== 'library' ? `<div class="row" style="margin-top:8px"><button data-act="addallai">Add all ${lastItems.length}</button></div>` : ''}`;
+}
+let lastItems = [];
+const loading = t => `<p class="muted" style="margin-top:12px"><span class="spin"></span>${t}</p>`;
+
+async function runPhoto(file, outId) {
+  const out = $(outId);
+  out.innerHTML = loading('Reading the photo…');
+  try {
+    const blob = await shrink(file);
+    const res = await ai(`Identify the food product in this photo. It may show a barcode, the front of the pack, or an Australian/NZ nutrition information panel. If a nutrition panel is visible, use its per-serving values (or per 100 g if no serving is given, with serving "100 g"). If only the pack or barcode is visible, identify the product and give your best known values. ${FOOD_JSON}`, [blob]);
+    out.innerHTML = aiResults(res);
+  } catch (e) { out.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+/* ---------- actions ---------- */
+async function addEntries(items, target, d, slot) {
+  if (target === 'plan') {
+    const w = weekStart(d), plan = await getPlan(w);
+    plan.days[d] = plan.days[d] || {};
+    items.forEach(i => { const s = i.slot || slot; (plan.days[d][s] = plan.days[d][s] || []).push({ name: i.name, kcal: i.kcal, p: i.p, c: i.c, f: i.f, qty: num(i.qty ?? 1) }); });
+    await savePlan(w);
+  } else {
+    const day = await getDay(d);
+    items.forEach(i => day.entries.push({ id: uid(), slot: i.slot || slot, name: i.name, kcal: i.kcal, p: i.p, c: i.c, f: i.f, qty: num(i.qty ?? 1), at: Date.now() }));
+    await saveDay(d);
+  }
+}
+async function saveFood(f) {
+  const dupe = st.foods.find(x => (f.barcode && x.barcode === f.barcode) || x.name.toLowerCase() === f.name.toLowerCase());
+  const id = dupe ? dupe.id : uid();
+  const body = clean(f);
+  await S.set('profile/foods/' + id, body);
+  st.foods = st.foods.filter(x => x.id !== id).concat({ ...body, id });
+}
+
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-act]');
+  if (!b) { if (ev.target.id === 'sheet') closeSheet(); return; }
+  const a = b.dataset.act, D = b.dataset;
+  try {
+    if (a === 'day') { st.date = D.n === '0' ? today() : addDays(st.date, +D.n); render(); }
+    else if (a === 'week') { st.week = addDays(st.week, +D.n); render(); }
+    else if (a === 'add') openSheet({ target: D.target, d: D.d, slot: D.slot });
+    else if (a === 'close') closeSheet();
+    else if (a === 'tab') { tab = D.tab; drawSheet(); }
+    else if (a === 'rmlog') { const day = await getDay(st.date); day.entries = day.entries.filter(e => e.id !== D.id); await saveDay(st.date); render(); }
+    else if (a === 'rmplan') { const w = weekStart(D.d), plan = await getPlan(w); plan.days[D.d][D.slot].splice(+D.i, 1); await savePlan(w); render(); }
+    else if (a === 'logplan') {
+      const plan = await getPlan(weekStart(D.d)), pd = plan.days[D.d] || {};
+      const items = SLOTS.flatMap(([k]) => (pd[k] || []).map(m => ({ ...m, slot: k })));
+      b.disabled = true; await addEntries(items, 'log', D.d); st.date = D.d; location.hash = '#today'; render();
+    }
+    else if (a === 'copyweek') {
+      const prev = await getPlan(addDays(st.week, -7)), cur = await getPlan(st.week);
+      if (!Object.keys(prev.days).length) { b.textContent = 'Last week is empty'; return; }
+      Object.entries(prev.days).forEach(([d, v]) => { const nd = addDays(d, 7); cur.days[nd] = cur.days[nd] || {}; Object.entries(v).forEach(([s, list]) => { cur.days[nd][s] = (cur.days[nd][s] || []).concat(list.map(m => ({ ...m }))); }); });
+      await savePlan(st.week); render();
+    }
+    else if (a === 'pick') { const src = D.kind === 'meal' ? st.meals : st.foods; const x = src.find(m => m.id === D.id); if (x) drawSheet(foodForm({ ...x, kind: D.kind })); }
+    else if (a === 'useai') { const x = lastItems[+D.i]; if (!$('sheet').classList.contains('open')) openSheet(ctx || { target: 'log', d: today(), slot: guessSlot() }, 'photo'); drawSheet(foodForm(x, x.matched ? 'Matched a food you saved before.' : 'Check these numbers against the pack before adding.')); }
+    else if (a === 'addallai') { b.disabled = true; await addEntries(lastItems, ctx.target, ctx.d, ctx.slot); for (const x of lastItems) if (!x.matched) await saveFood(x); closeSheet(); render(); }
+    else if (a === 'describe') {
+      const text = $('desc').value.trim(); if (!text) return;
+      b.disabled = true; $('aiout').innerHTML = loading('Estimating…');
+      try { const res = await ai(`Estimate nutrition for this food a person ate. Split it into separate items if there are several foods. Use typical Australian portions and products when the amount is vague. Food: """${text.slice(0, 600)}""". ${FOOD_JSON}`); $('aiout').innerHTML = aiResults(res); }
+      catch (e) { $('aiout').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      b.disabled = false;
+    }
+    else if (a === 'rmfood') { await S.del('profile/foods/' + D.id); st.foods = st.foods.filter(f => f.id !== D.id); render(); }
+    else if (a === 'newmeal' || a === 'editmeal') mealSheet(a === 'editmeal' ? st.meals.find(m => m.id === D.id) : {});
+    else if (a === 'delmeal') { await S.del('profile/meals/' + D.id); st.meals = st.meals.filter(m => m.id !== D.id); closeSheet(); render(); }
+    else if (a === 'estmeal') {
+      const form = $('mform'), txt = form.notes.value.trim() || form.name.value.trim(); if (!txt) return;
+      b.disabled = true; const o = $('mout'); o.innerHTML = loading('Estimating…');
+      try {
+        const res = await ai(`Estimate nutrition for ONE serving of this meal. Meal: """${form.name.value.slice(0, 120)}""". Ingredients or notes: """${form.notes.value.slice(0, 800)}""". Makes ${num(form.servings.value) || 1} serving(s). Reply with JSON only: {"kcal":number,"p":number,"c":number,"f":number,"note":string}.`);
+        ['kcal', 'p', 'c', 'f'].forEach(k => form[k].value = r0(num(res[k])));
+        o.innerHTML = `<p class="muted">${esc(res.note || 'Estimate filled in. Adjust if needed.')}</p>`;
+      } catch (e) { o.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      b.disabled = false;
+    }
+    else if (a === 'suggest') {
+      const o = $('suggestout'); b.disabled = true; o.innerHTML = loading('Finding meals that fit your targets…');
+      const t = st.targets;
+      try {
+        const res = await ai(`Suggest 4 simple, varied home meals (mix of breakfast, lunch and dinner) for someone in Australia with daily targets of ${r0(t.kcal)} kcal, ${r0(t.p)} g protein, ${r0(t.c)} g carbs, ${r0(t.f)} g fat. Each meal should be roughly a third of the daily targets and high in protein. ${st.meals.length ? 'Avoid repeating these existing meals: ' + st.meals.map(m => m.name).slice(0, 30).join(', ') + '.' : ''} Reply with JSON only: {"meals":[{"name":string,"notes":string (short ingredient list with amounts),"kcal":number,"p":number,"c":number,"f":number}]} with values per serving.`);
+        sugg = (res.meals || []).map(m => ({ ...clean(m), notes: String(m.notes || '').slice(0, 400) }));
+        o.innerHTML = sugg.length ? `<div class="banner">${sugg.map((m, i) => `<div class="item"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}<div class="muted">${esc(m.notes)}</div></div><button class="ghost" data-act="savesugg" data-i="${i}">Save</button></div>`).join('')}</div>` : '<p class="err">No suggestions came back. Try again.</p>';
+      } catch (e) { o.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      b.disabled = false;
+    }
+    else if (a === 'savesugg') { const m = sugg[+D.i]; const id = uid(); const body = { name: m.name, notes: m.notes, servings: 1, kcal: m.kcal, p: m.p, c: m.c, f: m.f }; await S.set('profile/meals/' + id, body); st.meals.push({ ...body, id }); b.textContent = 'Saved'; b.disabled = true; setTimeout(render, 600); }
+  } catch (e) { console.error(e); alertBox(e); }
+});
+let sugg = [];
+function alertBox(e) { const v = $('view'); v.insertAdjacentHTML('afterbegin', `<div class="banner err">Something went wrong saving that. ${esc(e && (e.message || e.code) || '')}</div>`); }
+
+function mealSheet(m) {
+  ctx = { target: 'library' }; $('sheet').classList.add('open');
+  const v = k => esc(m[k] ?? '');
+  $('panel').innerHTML = `<div class="top"><h2 style="margin:0">${m.id ? 'Edit meal' : 'New meal'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <form id="mform" data-id="${v('id')}">
+    <label for="m-name">Meal name</label><input id="m-name" name="name" value="${v('name')}" required placeholder="e.g. Chicken burrito bowl">
+    <label for="m-notes">Ingredients or notes</label><textarea id="m-notes" name="notes" placeholder="e.g. 150 g chicken breast, 1/2 cup rice, black beans, salsa">${v('notes')}</textarea>
+    <label for="m-serv">Makes how many servings</label><input id="m-serv" name="servings" inputmode="decimal" value="${v('servings') || 1}">
+    <p class="muted" style="margin-top:10px">Per serving</p>
+    <div class="grid4"><div><label for="m-kcal">kcal</label><input id="m-kcal" name="kcal" inputmode="decimal" value="${m.kcal != null ? r0(m.kcal) : ''}"></div>
+      <div><label for="m-p">Protein</label><input id="m-p" name="p" inputmode="decimal" value="${m.p != null ? r0(m.p) : ''}"></div>
+      <div><label for="m-c">Carbs</label><input id="m-c" name="c" inputmode="decimal" value="${m.c != null ? r0(m.c) : ''}"></div>
+      <div><label for="m-f">Fat</label><input id="m-f" name="f" inputmode="decimal" value="${m.f != null ? r0(m.f) : ''}"></div></div>
+    <div class="row" style="margin-top:12px"><button type="button" data-act="estmeal">Estimate from ingredients</button></div><div id="mout"></div>
+    <div class="row" style="margin-top:12px">${m.id ? `<button type="button" data-act="delmeal" data-id="${v('id')}">Delete</button>` : ''}<button class="pri" type="submit">Save meal</button></div>
+  </form>`;
+}
+
+document.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const f = ev.target, btn = f.querySelector('[type=submit]');
+  if (btn) btn.disabled = true;
+  try {
+    if (f.id === 'tform') {
+      st.targets = { kcal: num(f.kcal.value), p: num(f.p.value), c: num(f.c.value), f: num(f.f.value) };
+      await S.set('profile', { targets: st.targets }); btn.textContent = 'Saved'; setTimeout(render, 700); return;
+    }
+    if (f.id === 'fform') {
+      const item = { ...clean({ name: f.name.value, serving: f.serving.value, kcal: f.kcal.value, p: f.p.value, c: f.c.value, f: f.f.value, barcode: f.dataset.barcode }), qty: f.qty ? num(f.qty.value) || 1 : 1, slot: f.slot ? f.slot.value : ctx.slot };
+      if (f.save && (f.save.checked || f.save.disabled)) await saveFood(item);
+      if (ctx.target !== 'library') await addEntries([item], ctx.target, ctx.d, item.slot);
+      closeSheet(); render(); return;
+    }
+    if (f.id === 'mform') {
+      const id = f.dataset.id || uid();
+      const body = { name: f.name.value.trim().slice(0, 120) || 'Meal', notes: f.notes.value.slice(0, 800), servings: num(f.servings.value) || 1, kcal: num(f.kcal.value), p: num(f.p.value), c: num(f.c.value), f: num(f.f.value) };
+      await S.set('profile/meals/' + id, body);
+      st.meals = st.meals.filter(m => m.id !== id).concat({ ...body, id });
+      closeSheet(); render(); return;
+    }
+  } catch (e) { console.error(e); if (btn) btn.disabled = false; alertBox(e); }
+});
+
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'q') {
+    const all = [...st.meals.map(m => ({ ...m, kind: 'meal' })), ...st.foods.map(f => ({ ...f, kind: 'food' }))];
+    $('qres').innerHTML = savedList(all, ev.target.value);
+  }
+  if (ev.target.form && ev.target.form.id === 'tform') {
+    const fm = ev.target.form, calc = num(fm.p.value) * 4 + num(fm.c.value) * 4 + num(fm.f.value) * 9;
+    $('tcheck').textContent = `Your macros add up to ${fmt(calc)} kcal${Math.abs(calc - num(fm.kcal.value)) > 50 ? ', which differs from your calorie target.' : '.'}`;
+  }
+});
+document.addEventListener('change', ev => {
+  if (ev.target.dataset && ev.target.dataset.photo && ev.target.files && ev.target.files[0]) {
+    const inSheet = ev.target.id === 'sheetphoto';
+    if (!inSheet) ctx = { target: 'log', d: today(), slot: guessSlot() };
+    runPhoto(ev.target.files[0], inSheet ? 'aiout' : 'scanout');
+    ev.target.value = '';
+  }
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('sheet').classList.contains('open')) closeSheet(); });
+
+addEventListener('hashchange', () => { closeSheet(); render(); });
+init();
 }
 </script>
 </body>
