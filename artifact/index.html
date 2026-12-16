@@ -87,6 +87,10 @@ nav a.on{color:var(--brand)}
 #sheet.open{display:flex;align-items:flex-end;justify-content:center}
 #sheet .panel{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
 #sheet .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.shopi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 2px}
+.shopi .box{flex:none;width:22px;height:22px;border:2px solid var(--brand);border-radius:7px}
+.shopi.done{color:var(--muted);text-decoration:line-through}
+.shopi.done .box{background:var(--brand)}
 .note{font-size:13px;color:var(--muted);text-align:center;margin:16px 0 0}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 </style>
@@ -147,7 +151,7 @@ const st = { targets: { ...DEFAULT_TARGETS }, foods: [], meals: [], days: {}, pl
 async function getDay(d) { if (!st.days[d]) st.days[d] = (await S.get('profile/days/' + d)) || { entries: [] }; return st.days[d]; }
 async function saveDay(d) { await S.set('profile/days/' + d, { entries: st.days[d].entries }); }
 async function getPlan(w) { if (!st.plans[w]) st.plans[w] = (await S.get('profile/plan/' + w)) || { days: {} }; return st.plans[w]; }
-async function savePlan(w) { await S.set('profile/plan/' + w, { days: st.plans[w].days }); }
+async function savePlan(w) { await S.set('profile/plan/' + w, { days: st.plans[w].days, shop: st.plans[w].shop || null }); }
 
 async function init() {
   try {
@@ -242,7 +246,7 @@ async function viewPlan() {
   const days = [...Array(7)].map((_, i) => addDays(w, i));
   const weekTot = sum(days.flatMap(d => Object.values(plan.days[d] || {}).flat()));
   return `<section class="card"><h2>Week total</h2>${macroLine(weekTot)}<p class="muted" style="margin-top:4px">Daily average ${fmt(weekTot.kcal / 7)} kcal against a ${fmt(t.kcal)} kcal target.</p>
-    <div class="row" style="margin-top:10px"><button data-act="copyweek">Copy last week</button></div></section>
+    <div class="row" style="margin-top:10px"><button data-act="copyweek">Copy last week</button><button class="pri" data-act="shop">Shopping list</button></div></section>
   ${days.map(d => {
     const pd = plan.days[d] || {}, tot = sum(Object.values(pd).flat());
     return `<section class="card"><h2>${esc(dayName(d, { weekday: 'long', day: 'numeric', month: 'short' }))}${tot.kcal ? `<button class="ghost" data-act="logplan" data-d="${d}">Log day</button>` : ''}</h2>
@@ -266,6 +270,11 @@ async function viewMenu() {
     <div class="grid2" style="margin:6px 0 8px"><button class="pri" data-act="browseopen">Browse healthy meals</button><button data-act="importopen">Import a recipe</button></div>
     <div class="row" style="justify-content:flex-end"><button class="ghost" data-act="newmeal" style="flex:none">+ Add my own</button></div>
     ${st.meals.length ? st.meals.sort((a, b) => a.name.localeCompare(b.name)).map(m => `<div class="item"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}${m.source ? `<div class="tag">${srcLink(m)}</div>` : ''}</div><button class="x" data-act="editmeal" data-id="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">✎</button></div>`).join('') : '<p class="empty">No meals yet. Browse healthy meals, import a recipe from a screenshot or link, or add your own.</p>'}</section>
+  <section class="card"><h2>Recipe collection</h2><p class="muted">Ready-to-go healthy recipes. Save any to your meals to plan them.</p>
+    <div class="tabs" id="cur-type">${['All', 'Breakfast', 'Lunch', 'Dinner', 'Snack'].map(x => `<button class="${x === curType ? 'on' : ''}" data-act="curtype" data-v="${x}">${x}</button>`).join('')}</div>
+    ${CURATED.filter(m => curType === 'All' || m.type === curType).map(m => { const saved = st.meals.some(x => x.name === m.name); return `<div class="item" style="align-items:flex-start"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}<div class="tag">${srcLink(m)} · serves ${m.servings}${m.est ? ' · macros estimated by Claude' : ''}</div>
+      <details><summary class="tag" style="cursor:pointer;padding:6px 0">Ingredients</summary><p class="muted" style="white-space:pre-line">${esc(m.ingredients.join('\n'))}</p><p class="muted" style="margin-top:6px">${esc(m.summary)}</p></details></div>
+      <button class="ghost" data-act="savecur" data-n="${esc(m.name)}" ${saved ? 'disabled' : ''}>${saved ? 'Saved' : 'Save'}</button></div>`; }).join('')}</section>
   <section class="card"><h2>Saved foods</h2>
     ${st.foods.length ? st.foods.sort((a, b) => a.name.localeCompare(b.name)).map(f => `<div class="item"><div class="grow"><div class="name">${esc(f.name)}${f.serving ? ` <span class="tag">${esc(f.serving)}</span>` : ''}</div>${macroLine(f)}</div><button class="x" data-act="rmfood" data-id="${esc(f.id)}" aria-label="Delete ${esc(f.name)}">×</button></div>`).join('') : '<p class="empty">Foods you save while logging or scanning appear here.</p>'}</section>`;
 }
@@ -319,7 +328,7 @@ function savedList(all, q = '') {
 }
 function foodForm(f, note = '') {
   const v = k => esc(f[k] ?? '');
-  return `${note ? `<div class="banner">${esc(note)}</div>` : ''}<form id="fform" data-id="${v('id')}" data-barcode="${v('barcode')}" data-kind="${v('kind')}">
+  return `${note ? `<div class="banner">${esc(note)}</div>` : ''}<form id="fform" data-id="${v('id')}" data-barcode="${v('barcode')}" data-kind="${v('kind')}" data-meal="${f.kind === 'meal' ? v('id') : ''}">
     <label for="f-name">Name</label><input id="f-name" name="name" value="${v('name')}" required>
     <label for="f-serving">Serving</label><input id="f-serving" name="serving" value="${v('serving')}" placeholder="e.g. 1 cup, 150 g, 1 bar">
     <div class="grid4"><div><label for="f-kcal">kcal</label><input id="f-kcal" name="kcal" inputmode="decimal" value="${f.kcal != null ? r0(f.kcal) : ''}"></div>
@@ -356,7 +365,7 @@ async function addEntries(items, target, d, slot) {
   if (target === 'plan') {
     const w = weekStart(d), plan = await getPlan(w);
     plan.days[d] = plan.days[d] || {};
-    items.forEach(i => { const s = i.slot || slot; (plan.days[d][s] = plan.days[d][s] || []).push({ name: i.name, kcal: i.kcal, p: i.p, c: i.c, f: i.f, qty: num(i.qty ?? 1) }); });
+    items.forEach(i => { const s = i.slot || slot; (plan.days[d][s] = plan.days[d][s] || []).push({ mealId: i.mealId || '', name: i.name, kcal: i.kcal, p: i.p, c: i.c, f: i.f, qty: num(i.qty ?? 1) }); });
     await savePlan(w);
   } else {
     const day = await getDay(d);
@@ -435,6 +444,15 @@ document.addEventListener('click', async ev => {
       } catch (e) { o.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
       b.disabled = false;
     }
+    else if (a === 'curtype') { curType = D.v; render(); }
+    else if (a === 'savecur') { const c = CURATED.find(m => m.name === D.n); if (!c) return; const m = toMeal({ ...c, method: c.summary + '\nFull method: ' + c.url }); const id = uid(); b.disabled = true; await S.set('profile/meals/' + id, m); st.meals.push({ ...m, id }); b.textContent = 'Saved'; }
+    else if (a === 'shop') shopSheet();
+    else if (a === 'shopbuild') await buildShop(b, true);
+    else if (a === 'shopsimple') await buildShop(b, false);
+    else if (a === 'shoptick') { const pl = await getPlan(st.week); const it = pl.shop.items[+D.i]; it.done = !it.done; b.classList.toggle('done', it.done); b.setAttribute('aria-pressed', it.done); await savePlan(st.week); }
+    else if (a === 'shopadd') { const inp = $('shopnew'), t = inp.value.trim(); if (!t) return; const pl = await getPlan(st.week); pl.shop = pl.shop || { items: [] }; pl.shop.items.push({ t: t.slice(0, 120), cat: 'Extras', done: false }); await savePlan(st.week); shopSheet(); }
+    else if (a === 'shopclear') { const pl = await getPlan(st.week); pl.shop.items = pl.shop.items.filter(x => !x.done); await savePlan(st.week); shopSheet(); }
+    else if (a === 'shopcopy') { const pl = await getPlan(st.week); const txt = shopGroups(pl.shop.items).map(([c, l]) => c + '\n' + l.map(x => '- ' + x.t).join('\n')).join('\n\n'); try { await navigator.clipboard.writeText(txt); b.textContent = 'Copied'; } catch { b.textContent = 'Copy blocked'; } }
     else if (a === 'savefound') { const m = found[+D.i]; const id = uid(); await S.set('profile/meals/' + id, m); st.meals.push({ ...m, id }); b.textContent = 'Saved'; b.disabled = true; }
     else if (a === 'imptext') { const t = $('imptext').value.trim(); if (!t) return; b.disabled = true; await runImport(`Extract the recipe from this text, which may be a social media caption or copied web page: """${t.slice(0, 6000)}""". ${RECIPE_JSON}`); b.disabled = false; }
     else if (a === 'impurl') { const u = https($('impurl').value.trim()); if (!u) { $('impout').innerHTML = '<p class="err">Enter a full address starting with https://</p>'; return; } b.disabled = true; await runImport(`Find the recipe published at this web address and extract it: ${u} . Search for the page if needed. If you cannot find that exact recipe, set name to "" and explain in note. Set url to that address. ${RECIPE_JSON}`, null, true); b.disabled = false; }
@@ -477,6 +495,45 @@ function mealSheet(m, note = '') {
 const MEAL_TYPES = ['Any', 'Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const STYLES = ['High protein', 'Quick', 'Budget', 'Vegetarian', 'Low carb', 'Family friendly', 'Meal prep'];
 let found = [];
+function weekMeals(plan) {
+  const days = [...Array(7)].map((_, i) => addDays(st.week, i)), map = new Map();
+  days.forEach(d => Object.values(plan.days[d] || {}).flat().forEach(x => {
+    const meal = st.meals.find(m => (x.mealId && m.id === x.mealId) || m.name === x.name);
+    const key = meal ? meal.id : 'food:' + x.name;
+    const cur = map.get(key) || { name: x.name, meal, qty: 0 };
+    cur.qty += num(x.qty ?? 1); map.set(key, cur);
+  }));
+  return [...map.values()];
+}
+const shopGroups = items => { const g = {}; items.forEach((x, i) => (g[x.cat || 'Other'] = g[x.cat || 'Other'] || []).push({ ...x, i })); return Object.entries(g); };
+async function shopSheet() {
+  ctx = { target: 'library' }; $('sheet').classList.add('open');
+  const plan = await getPlan(st.week), wm = weekMeals(plan), items = (plan.shop && plan.shop.items) || [];
+  $('panel').innerHTML = `<div class="top"><h2 style="margin:0">Shopping list</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <p class="muted">Week of ${esc(dayName(st.week, { day: 'numeric', month: 'long' }))}. ${wm.length ? wm.length + ' planned meal' + (wm.length > 1 ? 's' : '') + ' and foods.' : 'Plan some meals first, then build the list.'}</p>
+  ${wm.length ? `<details style="margin:8px 0"><summary class="tag" style="cursor:pointer">What's included</summary>${wm.map(x => `<div class="tag">${esc(x.name)} · ${esc(x.qty)} serve${x.qty === 1 ? '' : 's'}${x.meal && x.meal.notes ? '' : ' · no ingredient list'}</div>`).join('')}</details>
+  <div class="grid2" style="margin:10px 0"><button class="pri" data-act="shopbuild">${items.length ? 'Rebuild' : 'Build'} with Claude</button><button data-act="shopsimple">Simple list</button></div>` : ''}
+  <div id="shopout">${items.length ? shopGroups(items).map(([c, list]) => `<h3 style="margin:14px 0 4px">${esc(c)}</h3>${list.map(x => `<button class="shopi${x.done ? ' done' : ''}" data-act="shoptick" data-i="${x.i}" aria-pressed="${!!x.done}"><span class="box"></span>${esc(x.t)}</button>`).join('')}`).join('') : ''}</div>
+  ${items.length ? `<div class="row" style="margin-top:12px"><input id="shopnew" placeholder="Add an item" aria-label="Add an item"><button data-act="shopadd" style="flex:none">Add</button></div>
+  <div class="grid2" style="margin-top:10px"><button data-act="shopcopy">Copy list</button><button data-act="shopclear">Remove ticked</button></div>` : ''}`;
+}
+async function buildShop(b, useAi) {
+  const plan = await getPlan(st.week), wm = weekMeals(plan);
+  let items = [];
+  b.disabled = true;
+  if (useAi) {
+    $('shopout').innerHTML = loading('Combining ingredients into one list…');
+    const desc = wm.map(x => x.meal && x.meal.notes ? `- ${x.name}: recipe serves ${x.meal.servings || 1}, planned ${x.qty} serve(s). Ingredients: ${x.meal.notes.replace(/\n/g, '; ')}` : `- ${x.name}: ${x.qty} serve(s), a single food or product`).join('\n');
+    try {
+      const res = await ai(`Make one combined grocery shopping list for an Australian supermarket (Woolworths or Coles) from this week's meal plan. Scale each recipe's ingredients to the planned serves, combine duplicates, round to sensible pack sizes, and group by aisle (Fruit and veg, Meat and seafood, Dairy and eggs, Bakery, Pantry, Frozen, Other). Leave out water, salt and pepper. Meals:\n${desc.slice(0, 8000)}\nReply with JSON only: {"items":[{"t":string (item with amount),"cat":string (aisle)}]}.`);
+      items = (res && Array.isArray(res.items) ? res.items : []).map(x => ({ t: String(x.t || '').slice(0, 120), cat: String(x.cat || 'Other').slice(0, 40), done: false })).filter(x => x.t);
+    } catch (e) { $('shopout').innerHTML = `<p class="err">${esc(e.message)} Try Simple list instead.</p>`; b.disabled = false; return; }
+  } else {
+    wm.forEach(x => { if (x.meal && x.meal.notes) lines(x.meal.notes).forEach(t => items.push({ t: t + (x.qty !== (x.meal.servings || 1) ? ` (for ${x.qty} of ${x.meal.servings || 1} serves)` : ''), cat: x.name, done: false })); else items.push({ t: x.name + ` × ${x.qty}`, cat: 'Foods', done: false }); });
+  }
+  plan.shop = { items, at: Date.now() };
+  await savePlan(st.week); shopSheet();
+}
 function browseSheet() {
   ctx = { target: 'library' }; $('sheet').classList.add('open');
   $('panel').innerHTML = `<div class="top"><h2 style="margin:0">Browse healthy meals</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
@@ -487,6 +544,8 @@ function browseSheet() {
   <label for="br-extra">Anything else? (optional)</label><input id="br-extra" placeholder="e.g. uses chicken mince, under 30 minutes">
   <div class="row" style="margin-top:12px"><button class="pri" data-act="browse">Find meals</button></div><div id="brout"></div>`;
 }
+const CURATED = [{"name": "Banana protein pancakes", "type": "Breakfast", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/banana-protein-pancakes/", "servings": 1, "kcal": 350, "p": 41, "c": 29, "f": 11, "ingredients": ["1 ripe banana", "2 large eggs", "1 scoop (30 g) protein powder", "Cinnamon and vanilla (optional)"], "summary": "Blend everything into a batter and cook small pancakes in a pan. About 10 minutes."}, {"name": "Cottage cheese overnight oats", "type": "Breakfast", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/cottage-cheese-overnight-oats/", "servings": 1, "kcal": 329, "p": 18, "c": 44, "f": 9, "ingredients": ["50 g rolled oats", "80 g cottage cheese", "120 ml milk", "1 tsp chia seeds (optional)", "1 to 2 tsp maple syrup or honey", "1/2 tsp vanilla extract"], "summary": "Stir together in a jar and chill for at least 2 hours or overnight."}, {"name": "High protein breakfast casserole", "type": "Breakfast", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/high-protein-breakfast-casserole/", "servings": 6, "kcal": 236, "p": 25, "c": 5, "f": 14, "ingredients": ["12 large eggs", "440 g cottage cheese", "55 g grated mozzarella", "1 cup spinach, chopped", "1/4 cup diced capsicum", "40 g peas (optional)", "1/3 onion, sliced", "Garlic powder, salt and pepper"], "summary": "Whisk eggs and cottage cheese, stir in the veg and cheese, and bake for 35 to 45 minutes. Good for meal prep."}, {"name": "Savoury baked oatmeal", "type": "Breakfast", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/savory-baked-oatmeal/", "servings": 6, "kcal": 181, "p": 11, "c": 20, "f": 6, "ingredients": ["150 g rolled oats", "320 g cottage cheese", "1/2 cup sliced mushrooms", "1/3 cup diced tomato or roasted capsicum", "1/4 cup parmesan or cheddar", "1 1/2 tbsp pesto or olive oil", "Onion powder, garlic powder, salt and pepper"], "summary": "Mix everything, spread in a baking dish and bake for about 25 minutes."}, {"name": "Crispy tofu tacos", "type": "Dinner", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/high-protein-tofu-tacos/", "servings": 4, "kcal": 379, "p": 22, "c": 35, "f": 18, "ingredients": ["400 g extra-firm tofu, pressed", "1 1/2 tbsp tamari or soy sauce", "1 tbsp tomato paste", "Smoked paprika, cumin, chilli, garlic and onion powder", "1 tbsp olive oil", "400 g can black beans, rinsed", "8 small corn tortillas", "1 avocado", "1 cup shredded red cabbage", "Coriander, lime and hot sauce"], "summary": "Crumble and season the tofu, pan-fry until crisp, then fill warm tortillas with tofu, beans and toppings. About 30 minutes."}, {"name": "Lentil meatballs", "type": "Dinner", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/lentil-meatballs/", "servings": 3, "kcal": 292, "p": 20, "c": 40, "f": 8, "ingredients": ["150 g dry brown lentils (or 2 1/3 cups cooked)", "1 large egg", "30 g rolled oats", "40 g grated parmesan", "Onion powder, garlic powder, salt and pepper", "Italian herbs and parsley (optional)"], "summary": "Blitz the cooked lentils with the rest, roll into 12 balls and bake. One serving is 4 meatballs. Serve with pasta sauce or salad."}, {"name": "Dense bean salad", "type": "Lunch", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/dense-bean-salad/", "servings": 4, "kcal": 268, "p": 14, "c": 29, "f": 12, "ingredients": ["160 g cannellini or navy beans, rinsed", "160 g chickpeas, rinsed", "150 g diced tomatoes", "1/3 continental cucumber", "1/4 small onion", "180 g cottage cheese", "2 tbsp pumpkin seeds (optional)", "1/2 avocado (optional)", "Dressing: olive oil, lemon juice, honey, oregano, garlic powder, salt, pepper"], "summary": "Toss everything with the dressing. No cooking, about 10 minutes, keeps well for lunches."}, {"name": "Protein brownie bites", "type": "Snack", "source": "Matt's Fit Chef", "url": "https://mattsfitchef.com/protein-brownie-bites/", "servings": 12, "kcal": 99, "p": 7, "c": 6, "f": 7, "ingredients": ["50 g chocolate protein powder", "50 g almond meal or oat flour", "25 g cocoa powder", "80 g almond or peanut butter", "3 to 5 tbsp maple syrup or honey", "4 tbsp chocolate chunks (optional)"], "summary": "Mix into a dough, roll into 12 balls and chill. No baking."}, {"name": "Asian chicken and soba noodle salad", "type": "Lunch", "source": "WeightWatchers Australia", "url": "https://www.weightwatchers.com/au/recipe/asian-chicken-and-soba-noodle-salad/618b61130873f80030a62cf5", "servings": 1, "kcal": 330, "p": 30, "c": 18, "f": 15, "est": true, "ingredients": ["80 g cooked chicken breast", "55 g cooked soba noodles", "3 cups mixed salad leaves", "1/4 avocado", "1/4 small red onion", "55 g kimchi", "1 tsp olive oil and 1 tsp white wine vinegar", "1 tsp toasted sesame seeds"], "summary": "Toss leaves, noodles, chicken and veg with the oil and vinegar. Ready in 10 minutes."}, {"name": "Quick chicken burritos", "type": "Lunch", "source": "WeightWatchers Australia", "url": "https://www.weightwatchers.com/au/recipe/quick-chicken-burritos/618c44a3c0397901a4037216", "servings": 2, "kcal": 365, "p": 34, "c": 37, "f": 8, "est": true, "ingredients": ["160 g cooked chicken breast, shredded", "90 g canned black beans", "85 g cooked brown rice", "25 g grated Mexican cheese", "2 tbsp tomato salsa", "2 tbsp coriander", "2 corn tortillas"], "summary": "Warm the fillings, pile into tortillas and roll up. About 10 minutes."}, {"name": "Salmon and quinoa salad", "type": "Lunch", "source": "WeightWatchers Australia", "url": "https://www.weightwatchers.com/au/recipe/salmon-and-quinoa-salad/618b61e5e2510800b2978739", "servings": 1, "kcal": 360, "p": 28, "c": 18, "f": 19, "est": true, "ingredients": ["105 g can red salmon, drained", "65 g cooked quinoa", "3 cups mixed salad leaves", "1/2 Lebanese cucumber", "1 tbsp fresh dill", "1 tbsp toasted flaked almonds", "1 tsp olive oil and 1 tsp white wine vinegar"], "summary": "Combine and dress. A 5 minute desk lunch."}, {"name": "Mediterranean chicken tray bake", "type": "Dinner", "source": "WeightWatchers Australia", "url": "https://www.weightwatchers.com/au/recipe/mediterranean-chicken-tray-bake/61721766f3b18300cd22081e", "servings": 4, "kcal": 240, "p": 26, "c": 11, "f": 10, "est": true, "ingredients": ["450 g skinless chicken thigh fillets", "1 red and 1 yellow capsicum", "12 green olives", "2 slices wholegrain bread, cubed", "1 tbsp olive oil", "2 garlic cloves", "1 tsp smoked paprika", "1 tbsp white balsamic vinegar", "Parsley"], "summary": "Toss chicken and veg with oil, garlic and paprika, roast for about 30 minutes, adding the bread cubes near the end."}, {"name": "Turkey smash burgers", "type": "Dinner", "source": "WeightWatchers Australia", "url": "https://www.weightwatchers.com/au/recipe/turkey-smash-burgers/61721917e0328501f5d13511", "servings": 4, "kcal": 385, "p": 36, "c": 30, "f": 11, "est": true, "ingredients": ["450 g turkey breast mince", "4 wholemeal burger rolls", "4 slices light tasty cheese", "1 red onion", "2 tbsp American mustard", "4 butter lettuce leaves", "1 tomato"], "summary": "Smash mince balls thin in a hot pan with onion, top with cheese and build the burgers. About 20 minutes."}, {"name": "Steak and black bean salad", "type": "Dinner", "source": "WeightWatchers Australia", "url": "https://www.weightwatchers.com/au/recipe/steak-and-black-bean-salad/56a133f8b749cd51121ddeab", "servings": 4, "kcal": 290, "p": 28, "c": 22, "f": 9, "est": true, "ingredients": ["400 g lean rump steak", "2 corn cobs", "2 red capsicums", "400 g can black beans", "125 g cherry tomatoes", "1 cup watercress", "1/2 red onion", "Cumin, coriander, chilli", "1 tbsp olive oil and 1 tbsp lime juice"], "summary": "Spice and grill the steak, char the corn and capsicum, then slice and toss with beans and salad. About 35 minutes."}, {"name": "Baked eggs with harissa and feta", "type": "Dinner", "source": "WeightWatchers Australia", "url": "https://www.weightwatchers.com/au/recipe/baked-eggs-with-harissa-and-feta/6174ff44c2464a0011505101", "servings": 4, "kcal": 330, "p": 23, "c": 22, "f": 16, "est": true, "ingredients": ["8 eggs", "150 g reduced-fat feta", "2 x 400 g cans diced tomatoes", "4 tomatoes", "3 onions", "1 red capsicum", "2 tbsp harissa paste", "Garlic, turmeric, cumin, coriander, cinnamon", "Fresh coriander"], "summary": "Simmer a spiced tomato and harissa sauce, crack in the eggs, scatter with feta and bake until set."}];
+let curType = 'All';
 function foundList() {
   return found.map((m, i) => `<div class="item" style="align-items:flex-start"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}${m.source || m.url ? `<div class="tag">${srcLink(m)}</div>` : ''}
     <details><summary class="tag" style="cursor:pointer;padding:6px 0">Ingredients and method</summary><p class="muted" style="white-space:pre-line">${esc(m.notes)}</p><p class="muted" style="white-space:pre-line;margin-top:8px">${esc(m.method)}</p></details></div>
@@ -521,7 +580,7 @@ document.addEventListener('submit', async ev => {
       await S.set('profile', { targets: st.targets }); btn.textContent = 'Saved'; setTimeout(render, 700); return;
     }
     if (f.id === 'fform') {
-      const item = { ...clean({ name: f.name.value, serving: f.serving.value, kcal: f.kcal.value, p: f.p.value, c: f.c.value, f: f.f.value, barcode: f.dataset.barcode }), qty: f.qty ? num(f.qty.value) || 1 : 1, slot: f.slot ? f.slot.value : ctx.slot };
+      const item = { ...clean({ name: f.name.value, serving: f.serving.value, kcal: f.kcal.value, p: f.p.value, c: f.c.value, f: f.f.value, barcode: f.dataset.barcode }), mealId: f.dataset.meal || '', qty: f.qty ? num(f.qty.value) || 1 : 1, slot: f.slot ? f.slot.value : ctx.slot };
       if (f.save && (f.save.checked || f.save.disabled)) await saveFood(item);
       if (ctx.target !== 'library') await addEntries([item], ctx.target, ctx.d, item.slot);
       closeSheet(); render(); return;
