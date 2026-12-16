@@ -168,14 +168,22 @@ async function init() {
 }
 
 /* ---------- AI via Claude ---------- */
-async function ai(prompt, images) {
+async function ai(prompt, images, web) {
   const use = window.claude && window.claude.use;
   const s = use ? await use('sample') : null;
   if (!s) throw new Error('Claude lookups are not available in this view.');
-  const opts = images && images.length ? { images } : undefined;
-  try { return await s.json(prompt, opts); }
+  const opts = {};
+  if (images && images.length) opts.images = images;
+  if (web) { try { const lim = await s.limits(); if (lim && lim.webSearch) opts.webSearch = true; } catch {} }
+  try { return await s.json(prompt, Object.keys(opts).length ? opts : undefined); }
   catch (e) { throw new Error(e && e.code === 'rate_limited' ? 'Too many lookups right now. Try again in a minute.' : (e && e.message) || 'Lookup failed.'); }
 }
+const RECIPE_SHAPE = `{"name":string,"source":string (site or account name),"url":string (https address of the recipe page, or ""),"servings":number,"ingredients":[string, with amounts],"method":[string, one step each],"kcal":number,"p":number,"c":number,"f":number}`;
+const RECIPE_JSON = `Reply with JSON only, in this shape: ${RECIPE_SHAPE.slice(0, -1)},"note":string}. kcal, p (protein g), c (carbs g) and f (fat g) are per serving: use the recipe's own nutrition if it shows any, otherwise estimate from the ingredients. note is one short sentence saying which.`;
+const https = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '';
+const lines = v => Array.isArray(v) ? v.map(String).filter(Boolean) : String(v || '').split('\n').filter(Boolean);
+const toMeal = m => ({ name: String(m.name || 'Recipe').slice(0, 120), notes: lines(m.ingredients ?? m.notes).join('\n').slice(0, 2000), method: lines(m.method).map((x, i) => Array.isArray(m.method) ? `${i + 1}. ${x.replace(/^\d+[.)]\s*/, '')}` : x).join('\n').slice(0, 4000), servings: num(m.servings) || 1, kcal: num(m.kcal), p: num(m.p), c: num(m.c), f: num(m.f), source: String(m.source || '').slice(0, 80), url: https(m.url) });
+const srcLink = m => m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener" style="color:var(--brand)">${esc(m.source || 'Source')}</a>` : (m.source ? esc(m.source) : '');
 const FOOD_JSON = `Reply with JSON only, in this shape: {"items":[{"name":string,"brand":string,"serving":string,"kcal":number,"p":number,"c":number,"f":number,"barcode":string}],"note":string}. kcal, p (protein g), c (carbs g) and f (fat g) are for ONE serving as described in "serving". Use Australian product data where relevant. barcode is the digits if a barcode is visible, else "". note is one short sentence on how confident the numbers are.`;
 async function shrink(file) {
   const img = await createImageBitmap(file);
@@ -254,9 +262,10 @@ async function viewScan() {
 const photoInput = id => `<label class="photo" for="${id}"><input type="file" accept="image/*" id="${id}" data-photo="1"><b>Take or choose a photo</b>Barcode, label or pack</label>`;
 
 async function viewMenu() {
-  return `<section class="card"><h2>Meals <span class="row" style="flex:none;gap:4px"><button class="ghost" data-act="suggest">Suggest</button><button class="ghost" data-act="newmeal">+ New</button></span></h2>
-    <div id="suggestout"></div>
-    ${st.meals.length ? st.meals.sort((a, b) => a.name.localeCompare(b.name)).map(m => `<div class="item"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}${m.notes ? `<div class="muted">${esc(m.notes)}</div>` : ''}</div><button class="x" data-act="editmeal" data-id="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">✎</button></div>`).join('') : '<p class="empty">No meals yet. Add your regular meals or ask for suggestions that fit your targets.</p>'}</section>
+  return `<section class="card"><h2>Meals</h2>
+    <div class="grid2" style="margin:6px 0 8px"><button class="pri" data-act="browseopen">Browse healthy meals</button><button data-act="importopen">Import a recipe</button></div>
+    <div class="row" style="justify-content:flex-end"><button class="ghost" data-act="newmeal" style="flex:none">+ Add my own</button></div>
+    ${st.meals.length ? st.meals.sort((a, b) => a.name.localeCompare(b.name)).map(m => `<div class="item"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}${m.source ? `<div class="tag">${srcLink(m)}</div>` : ''}</div><button class="x" data-act="editmeal" data-id="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">✎</button></div>`).join('') : '<p class="empty">No meals yet. Browse healthy meals, import a recipe from a screenshot or link, or add your own.</p>'}</section>
   <section class="card"><h2>Saved foods</h2>
     ${st.foods.length ? st.foods.sort((a, b) => a.name.localeCompare(b.name)).map(f => `<div class="item"><div class="grow"><div class="name">${esc(f.name)}${f.serving ? ` <span class="tag">${esc(f.serving)}</span>` : ''}</div>${macroLine(f)}</div><button class="x" data-act="rmfood" data-id="${esc(f.id)}" aria-label="Delete ${esc(f.name)}">×</button></div>`).join('') : '<p class="empty">Foods you save while logging or scanning appear here.</p>'}</section>`;
 }
@@ -409,6 +418,26 @@ document.addEventListener('click', async ev => {
       } catch (e) { o.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
       b.disabled = false;
     }
+    else if (a === 'browseopen') browseSheet();
+    else if (a === 'importopen') importSheet();
+    else if (a === 'imptab') importSheet(D.v);
+    else if (a === 'brtype') { document.querySelectorAll('#br-type button').forEach(x => x.classList.toggle('on', x === b)); }
+    else if (a === 'brtag') b.classList.toggle('on');
+    else if (a === 'browse') {
+      const type = document.querySelector('#br-type .on')?.dataset.v || 'Any';
+      const tags = [...document.querySelectorAll('#br-tags .on')].map(x => x.dataset.v);
+      const store = $('br-store').value, extra = $('br-extra').value.trim().slice(0, 200), t = st.targets;
+      const o = $('brout'); b.disabled = true; o.innerHTML = loading('Searching Australian recipe sites…');
+      try {
+        const res = await ai(`Find 5 healthy ${type === 'Any' ? 'breakfast, lunch, dinner or snack' : type.toLowerCase()} recipes published on ${store === 'Any Australian recipe site' ? 'Australian recipe websites' : store + "'s Australian recipe website"}${tags.length ? ', that are ' + tags.join(', ').toLowerCase() : ''}. ${extra ? 'Also: ' + extra + '.' : ''} The person's daily targets are ${r0(t.kcal)} kcal and ${r0(t.p)} g protein, so a main meal should be roughly a third of that. Prefer real published recipes and give each recipe page's https address. Avoid these meals they already have: ${st.meals.map(m => m.name).slice(0, 30).join(', ') || 'none'}. Reply with JSON only: {"meals":[${RECIPE_SHAPE}]}. kcal, p, c, f are per serving: use the site's nutrition panel if it has one, otherwise estimate.`, null, true);
+        found = (res && Array.isArray(res.meals) ? res.meals : []).map(toMeal).filter(m => m.name);
+        o.innerHTML = found.length ? `<div style="margin-top:12px">${foundList()}</div>` : '<p class="err">No recipes came back. Try fewer filters.</p>';
+      } catch (e) { o.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      b.disabled = false;
+    }
+    else if (a === 'savefound') { const m = found[+D.i]; const id = uid(); await S.set('profile/meals/' + id, m); st.meals.push({ ...m, id }); b.textContent = 'Saved'; b.disabled = true; }
+    else if (a === 'imptext') { const t = $('imptext').value.trim(); if (!t) return; b.disabled = true; await runImport(`Extract the recipe from this text, which may be a social media caption or copied web page: """${t.slice(0, 6000)}""". ${RECIPE_JSON}`); b.disabled = false; }
+    else if (a === 'impurl') { const u = https($('impurl').value.trim()); if (!u) { $('impout').innerHTML = '<p class="err">Enter a full address starting with https://</p>'; return; } b.disabled = true; await runImport(`Find the recipe published at this web address and extract it: ${u} . Search for the page if needed. If you cannot find that exact recipe, set name to "" and explain in note. Set url to that address. ${RECIPE_JSON}`, null, true); b.disabled = false; }
     else if (a === 'suggest') {
       const o = $('suggestout'); b.disabled = true; o.innerHTML = loading('Finding meals that fit your targets…');
       const t = st.targets;
@@ -425,13 +454,15 @@ document.addEventListener('click', async ev => {
 let sugg = [];
 function alertBox(e) { const v = $('view'); v.insertAdjacentHTML('afterbegin', `<div class="banner err">Something went wrong saving that. ${esc(e && (e.message || e.code) || '')}</div>`); }
 
-function mealSheet(m) {
+function mealSheet(m, note = '') {
   ctx = { target: 'library' }; $('sheet').classList.add('open');
   const v = k => esc(m[k] ?? '');
   $('panel').innerHTML = `<div class="top"><h2 style="margin:0">${m.id ? 'Edit meal' : 'New meal'}</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
-  <form id="mform" data-id="${v('id')}">
+  ${note ? `<div class="banner">${esc(note)}</div>` : ''}${m.source || m.url ? `<p class="muted">From ${srcLink(m)}</p>` : ''}
+  <form id="mform" data-id="${v('id')}" data-source="${v('source')}" data-url="${v('url')}">
     <label for="m-name">Meal name</label><input id="m-name" name="name" value="${v('name')}" required placeholder="e.g. Chicken burrito bowl">
-    <label for="m-notes">Ingredients or notes</label><textarea id="m-notes" name="notes" placeholder="e.g. 150 g chicken breast, 1/2 cup rice, black beans, salsa">${v('notes')}</textarea>
+    <label for="m-notes">Ingredients</label><textarea id="m-notes" name="notes" placeholder="e.g. 150 g chicken breast, 1/2 cup rice, black beans, salsa">${v('notes')}</textarea>
+    <label for="m-method">Method</label><textarea id="m-method" name="method" placeholder="Steps, one per line">${v('method')}</textarea>
     <label for="m-serv">Makes how many servings</label><input id="m-serv" name="servings" inputmode="decimal" value="${v('servings') || 1}">
     <p class="muted" style="margin-top:10px">Per serving</p>
     <div class="grid4"><div><label for="m-kcal">kcal</label><input id="m-kcal" name="kcal" inputmode="decimal" value="${m.kcal != null ? r0(m.kcal) : ''}"></div>
@@ -441,6 +472,43 @@ function mealSheet(m) {
     <div class="row" style="margin-top:12px"><button type="button" data-act="estmeal">Estimate from ingredients</button></div><div id="mout"></div>
     <div class="row" style="margin-top:12px">${m.id ? `<button type="button" data-act="delmeal" data-id="${v('id')}">Delete</button>` : ''}<button class="pri" type="submit">Save meal</button></div>
   </form>`;
+}
+
+const MEAL_TYPES = ['Any', 'Breakfast', 'Lunch', 'Dinner', 'Snack'];
+const STYLES = ['High protein', 'Quick', 'Budget', 'Vegetarian', 'Low carb', 'Family friendly', 'Meal prep'];
+let found = [];
+function browseSheet() {
+  ctx = { target: 'library' }; $('sheet').classList.add('open');
+  $('panel').innerHTML = `<div class="top"><h2 style="margin:0">Browse healthy meals</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <p class="muted">Real recipes from Australian supermarket and food sites, with macros per serving.</p>
+  <label>Meal</label><div class="tabs" id="br-type">${MEAL_TYPES.map((x, i) => `<button class="${i ? '' : 'on'}" data-act="brtype" data-v="${x}">${x}</button>`).join('')}</div>
+  <label>Style</label><div class="tabs" id="br-tags" style="flex-wrap:wrap">${STYLES.map((x, i) => `<button class="${i ? '' : 'on'}" data-act="brtag" data-v="${x}">${x}</button>`).join('')}</div>
+  <label for="br-store">Where from</label><select id="br-store"><option>Woolworths or Coles</option><option>Woolworths</option><option>Coles</option><option>Any Australian recipe site</option></select>
+  <label for="br-extra">Anything else? (optional)</label><input id="br-extra" placeholder="e.g. uses chicken mince, under 30 minutes">
+  <div class="row" style="margin-top:12px"><button class="pri" data-act="browse">Find meals</button></div><div id="brout"></div>`;
+}
+function foundList() {
+  return found.map((m, i) => `<div class="item" style="align-items:flex-start"><div class="grow"><div class="name">${esc(m.name)}</div>${macroLine(m)}${m.source || m.url ? `<div class="tag">${srcLink(m)}</div>` : ''}
+    <details><summary class="tag" style="cursor:pointer;padding:6px 0">Ingredients and method</summary><p class="muted" style="white-space:pre-line">${esc(m.notes)}</p><p class="muted" style="white-space:pre-line;margin-top:8px">${esc(m.method)}</p></details></div>
+    <button class="ghost" data-act="savefound" data-i="${i}">Save</button></div>`).join('');
+}
+function importSheet(mode = 'shot') {
+  ctx = { target: 'library' }; $('sheet').classList.add('open');
+  const tabs = [['shot', 'Screenshot'], ['text', 'Paste text'], ['link', 'Link']];
+  $('panel').innerHTML = `<div class="top"><h2 style="margin:0">Import a recipe</h2><button class="x" data-act="close" aria-label="Close">×</button></div>
+  <div class="tabs">${tabs.map(([k, n]) => `<button class="${mode === k ? 'on' : ''}" data-act="imptab" data-v="${k}">${n}</button>`).join('')}</div>
+  ${mode === 'shot' ? `<label class="photo" for="impphoto"><input type="file" accept="image/*" multiple id="impphoto" data-imp="1"><b>Choose screenshots</b>Instagram posts, recipe sites or cookbook photos. Up to 4 images.</label>`
+    : mode === 'text' ? `<label for="imptext">Paste the recipe</label><textarea id="imptext" style="min-height:160px" placeholder="Paste a caption, website text or your own notes"></textarea><div class="row" style="margin-top:10px"><button class="pri" data-act="imptext">Read recipe</button></div>`
+    : `<label for="impurl">Recipe web address</label><input id="impurl" type="url" inputmode="url" placeholder="https://"><p class="muted" style="margin-top:6px">Works best with recipe websites. For Instagram, a screenshot is more reliable.</p><div class="row" style="margin-top:10px"><button class="pri" data-act="impurl">Find recipe</button></div>`}
+  <div id="impout"></div>`;
+}
+async function runImport(prompt, images, web) {
+  const o = $('impout'); o.innerHTML = loading('Reading the recipe…');
+  try {
+    const res = await ai(prompt, images, web);
+    if (!res || !res.name || !(lines(res.ingredients).length)) { o.innerHTML = `<p class="err">${esc((res && res.note) || "Couldn't find a recipe there.")} Try a screenshot or paste the recipe text.</p>`; return; }
+    mealSheet(toMeal(res), (res.note ? res.note + ' ' : '') + 'Check it over, then save.');
+  } catch (e) { o.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
 document.addEventListener('submit', async ev => {
@@ -460,7 +528,7 @@ document.addEventListener('submit', async ev => {
     }
     if (f.id === 'mform') {
       const id = f.dataset.id || uid();
-      const body = { name: f.name.value.trim().slice(0, 120) || 'Meal', notes: f.notes.value.slice(0, 800), servings: num(f.servings.value) || 1, kcal: num(f.kcal.value), p: num(f.p.value), c: num(f.c.value), f: num(f.f.value) };
+      const body = { name: f.name.value.trim().slice(0, 120) || 'Meal', notes: f.notes.value.slice(0, 2000), method: f.method.value.slice(0, 4000), source: f.dataset.source || '', url: https(f.dataset.url), servings: num(f.servings.value) || 1, kcal: num(f.kcal.value), p: num(f.p.value), c: num(f.c.value), f: num(f.f.value) };
       await S.set('profile/meals/' + id, body);
       st.meals = st.meals.filter(m => m.id !== id).concat({ ...body, id });
       closeSheet(); render(); return;
@@ -478,7 +546,14 @@ document.addEventListener('input', ev => {
     $('tcheck').textContent = `Your macros add up to ${fmt(calc)} kcal${Math.abs(calc - num(fm.kcal.value)) > 50 ? ', which differs from your calorie target.' : '.'}`;
   }
 });
-document.addEventListener('change', ev => {
+document.addEventListener('change', async ev => {
+  if (ev.target.dataset && ev.target.dataset.imp && ev.target.files && ev.target.files.length) {
+    const files = [...ev.target.files].slice(0, 4);
+    $('impout').innerHTML = loading('Preparing images…');
+    try { const imgs = await Promise.all(files.map(shrink)); await runImport(`These ${imgs.length > 1 ? imgs.length + ' images are screenshots' : 'image is a screenshot'} of one recipe, for example an Instagram post, a recipe website or a cookbook page. Extract the recipe. If the ingredient amounts are missing, use sensible typical amounts and say so in note. ${RECIPE_JSON}`, imgs); }
+    catch (e) { $('impout').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    ev.target.value = ''; return;
+  }
   if (ev.target.dataset && ev.target.dataset.photo && ev.target.files && ev.target.files[0]) {
     const inSheet = ev.target.id === 'sheetphoto';
     if (!inSheet) ctx = { target: 'log', d: today(), slot: guessSlot() };
